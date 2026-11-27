@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SGPD — Solicitação interna</title>
+<style>
+  body { margin: 0; background: #f3f3f3; color: #222; font-family: Arial, sans-serif; font-size: 15px; }
+  .topo { background: #2c3e50; color: #fff; padding: 12px 20px; display: flex; gap: 16px; align-items: center; }
+  .topo strong { font-size: 18px; }
+  .topo .lado { margin-left: auto; font-size: 13px; }
+  .miolo { max-width: 760px; margin: 22px auto; background: #fff; border: 1px solid #ccc; padding: 18px 20px 24px; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  p { margin: 8px 0; line-height: 1.4; }
+  button, .botao { background: #2c3e50; color: #fff; border: 0; padding: 8px 14px; font-family: Arial, sans-serif; font-size: 14px; cursor: pointer; text-decoration: none; display: inline-block; }
+  button.claro, .botao.claro { background: #fff; color: #222; border: 1px solid #999; }
+  .linha { margin: 14px 0; display: flex; gap: 8px; flex-wrap: wrap; }
+  label { display: block; margin: 12px 0; }
+  label span { display: block; margin-bottom: 4px; }
+  input[type="text"], input[type="date"], select { width: 100%; max-width: 420px; box-sizing: border-box; padding: 7px; border: 1px solid #999; font-family: Arial, sans-serif; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  th, td { border: 1px solid #ccc; padding: 7px 8px; text-align: left; font-size: 14px; }
+  th { background: #eee; }
+  tr.clica { cursor: pointer; }
+  tr.clica:hover { background: #f7f7f7; }
+  .aviso { border: 1px solid #c9a227; background: #fff8e1; padding: 10px 12px; margin: 12px 0; }
+  .ok { border: 1px solid #7a9a6a; background: #f3f8f1; padding: 10px 12px; margin: 12px 0; }
+  .ficha { margin: 8px 0; }
+  .ficha b { display: inline-block; width: 160px; }
+  .sumiu { display: none; }
+  .nota { color: #555; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="topo">
+  <strong>SGPD</strong>
+  <span>Solicitação interna</span>
+  <span class="lado" id="quem"></span>
+</div>
+
+<div class="miolo" id="tela-login">
+  <h1>Entrar</h1>
+  <p>Ana Souza, do Atendimento. O pedido de um setor para o outro fica aqui, não no e-mail nem no WhatsApp.</p>
+  <div class="linha"><button type="button" onclick="entrar()">Entrar</button></div>
+</div>
+
+<div class="miolo sumiu" id="tela-lista">
+  <h1>Meus pedidos</h1>
+  <p>Quem abriu vê o que está em andamento, quem está fazendo e até quando sai.</p>
+  <div class="linha">
+    <button type="button" onclick="abrirForm()">Abrir pedido</button>
+    <button type="button" class="claro" onclick="verFila()">Ver a fila da área</button>
+  </div>
+  <table>
+    <thead>
+      <tr><th>Setor</th><th>Motivo</th><th>Prazo</th><th>Quem está fazendo</th><th>Status</th></tr>
+    </thead>
+    <tbody id="corpo-lista"></tbody>
+  </table>
+</div>
+
+<div class="miolo sumiu" id="tela-abrir">
+  <h1>Abrir pedido</h1>
+  <p>Informa o setor, o motivo, o prazo e anexa o arquivo. Tudo num lugar só.</p>
+  <div id="msg-abrir"></div>
+  <label><span>Setor</span>
+    <select id="setor">
+      <option value="">Escolhe</option>
+      <option>Atendimento</option>
+      <option>Operações</option>
+      <option>Financeiro</option>
+      <option>Recursos humanos</option>
+      <option>Tecnologia</option>
+    </select>
+  </label>
+  <label><span>Motivo</span>
+    <input type="text" id="motivo" placeholder="O que você precisa">
+  </label>
+  <label><span>Prazo</span>
+    <input type="date" id="prazo">
+  </label>
+  <label><span>Anexo</span>
+    <input type="file" id="anexo">
+  </label>
+  <div class="linha">
+    <button type="button" onclick="enviar()">Enviar</button>
+    <button type="button" class="claro" onclick="mostrar('lista')">Voltar</button>
+  </div>
+</div>
+
+<div class="miolo sumiu" id="tela-detalhe">
+  <h1>Andamento do pedido</h1>
+  <div id="miolo-detalhe"></div>
+  <div class="linha">
+    <button type="button" class="claro" onclick="mostrar('lista')">Voltar para os meus pedidos</button>
+    <button type="button" class="claro" id="voltar-fila" onclick="verFila()">Voltar para a fila</button>
+  </div>
+</div>
+
+<div class="miolo sumiu" id="tela-fila">
+  <h1>Fila da área</h1>
+  <p>Visão do gestor de Operações. A fila da área inteira, com o que está parado e o que passou do prazo. O gestor não abre o pedido no lugar do solicitante.</p>
+  <table>
+    <thead>
+      <tr><th>Quem abriu</th><th>Motivo</th><th>Prazo</th><th>Quem está fazendo</th><th>Situação</th></tr>
+    </thead>
+    <tbody id="corpo-fila"></tbody>
+  </table>
+  <div class="linha"><button type="button" class="claro" onclick="mostrar('lista')">Voltar</button></div>
+</div>
+
+<script>
+var HOJE = "2026-11-26";
+var eu = { nome: "Ana Souza", setor: "Atendimento" };
+var proximo = 4;
+var voltaFila = false;
+var pedidos = [
+  { id: 1, setor: "Operações", motivo: "Compra de cadeira", prazo: "2026-11-28", anexo: "pedido-cadeira.pdf", status: "Aberto", quemAbriu: "Ana Souza", quemRecebeu: "—", quemFaz: "—", area: "Operações" },
+  { id: 2, setor: "Tecnologia", motivo: "Acesso ao e-mail", prazo: "2026-11-30", anexo: "termo.pdf", status: "Em andamento", quemAbriu: "Ana Souza", quemRecebeu: "Tecnologia", quemFaz: "Rita Lima", area: "Tecnologia" },
+  { id: 3, setor: "Financeiro", motivo: "Alteração cadastral", prazo: "2026-11-20", anexo: "documento.pdf", status: "Parado", quemAbriu: "Ana Souza", quemRecebeu: "Financeiro", quemFaz: "Pessoa de férias", area: "Financeiro" },
+  { id: 10, setor: "Operações", motivo: "Suporte na impressora", prazo: "2026-11-22", anexo: "foto-impressora.jpg", status: "Parado", quemAbriu: "João Pereira", quemRecebeu: "Operações", quemFaz: "Pessoa de férias", area: "Operações" },
+  { id: 11, setor: "Operações", motivo: "Compra de papel", prazo: "2026-12-02", anexo: "lista-papel.pdf", status: "Em andamento", quemAbriu: "João Pereira", quemRecebeu: "Operações", quemFaz: "Rita Lima", area: "Operações" }
+];
+
+function dataBr(iso) {
+  if (!iso || iso.indexOf("-") < 0) return iso || "—";
+  var p = iso.split("-");
+  return p[2] + "/" + p[1] + "/" + p[0];
+}
+
+function mostrar(qual) {
+  ["login", "lista", "abrir", "detalhe", "fila"].forEach(function (nome) {
+    document.getElementById("tela-" + nome).style.display = (nome === qual) ? "block" : "none";
+  });
+  if (qual === "login") document.getElementById("quem").textContent = "";
+  else if (qual === "fila") document.getElementById("quem").textContent = "Gestor de Operações";
+  else document.getElementById("quem").textContent = eu.nome + " — " + eu.setor;
+}
+
+function entrar() {
+  pintarLista();
+  mostrar("lista");
+}
+
+function fazerDe(p) {
+  if (p.status === "Aberto") return "Ainda não foi feito";
+  return p.quemFaz;
+}
+
+function situacao(p) {
+  if (p.prazo < HOJE && p.status === "Parado") return "Parado, prazo estourado";
+  if (p.prazo < HOJE) return "Prazo estourado";
+  if (p.status === "Parado") return "Parado";
+  if (p.status === "Aberto") return "Aberto, ainda não foi feito";
+  return p.status;
+}
+
+function pintarLista() {
+  var corpo = document.getElementById("corpo-lista");
+  corpo.innerHTML = "";
+  pedidos.filter(function (p) { return p.quemAbriu === eu.nome; }).forEach(function (p) {
+    var tr = document.createElement("tr");
+    tr.className = "clica";
+    tr.innerHTML = "<td>" + p.setor + "</td><td>" + p.motivo + "</td><td>" + dataBr(p.prazo) + "</td><td>" + fazerDe(p) + "</td><td>" + p.status + "</td>";
+    tr.onclick = function () { verPedido(p.id, false); };
+    corpo.appendChild(tr);
+  });
+}
+
+function abrirForm() {
+  document.getElementById("msg-abrir").innerHTML = "";
+  document.getElementById("setor").value = "";
+  document.getElementById("motivo").value = "";
+  document.getElementById("prazo").value = "";
+  document.getElementById("anexo").value = "";
+  mostrar("abrir");
+}
+
+function enviar() {
+  var setor = document.getElementById("setor").value;
+  var motivo = document.getElementById("motivo").value.replace(/^\s+|\s+$/g, "");
+  var prazo = document.getElementById("prazo").value;
+  var arquivo = document.getElementById("anexo").files[0];
+  var anexo = arquivo ? arquivo.name : "";
+  var falta = [];
+  if (!setor) falta.push("setor");
+  if (!motivo) falta.push("motivo");
+  if (!prazo) falta.push("prazo");
+  if (!anexo) falta.push("anexo");
+  var caixa = document.getElementById("msg-abrir");
+  if (falta.length) {
+    caixa.innerHTML = '<div class="aviso">Falta ' + falta.join(", ") + '. Não gravei o pedido. Completa aqui, sem abrir outro.</div>';
+    return;
+  }
+  var igual = null;
+  pedidos.forEach(function (p) {
+    if (p.setor === setor && p.motivo.toLowerCase() === motivo.toLowerCase() && p.prazo === prazo) igual = p;
+  });
+  if (igual) {
+    caixa.innerHTML = '<div class="aviso">Já existe um pedido igual, com o mesmo setor, motivo e prazo. Ele está ' + igual.status.toLowerCase() + '. Não gravei outro.</div>'
+      + '<div class="linha"><button type="button" class="claro" onclick="verPedido(' + igual.id + ', false)">Ver o pedido que já existe</button></div>';
+    return;
+  }
+  var novo = {
+    id: proximo++,
+    setor: setor,
+    motivo: motivo,
+    prazo: prazo,
+    anexo: anexo,
+    status: "Aberto",
+    quemAbriu: eu.nome,
+    quemRecebeu: "—",
+    quemFaz: "—",
+    area: setor
+  };
+  pedidos.push(novo);
+  verPedido(novo.id, false);
+}
+
+function verPedido(id, daFila) {
+  voltaFila = !!daFila;
+  document.getElementById("voltar-fila").style.display = voltaFila ? "inline-block" : "none";
+  var p = null;
+  pedidos.forEach(function (item) { if (item.id === id) p = item; });
+  if (!p) return;
+  var extra = "";
+  if (p.status === "Aberto") extra = '<div class="ok">Pedido aberto. Ainda não foi feito.</div>';
+  else if (p.status === "Parado") extra = '<div class="aviso">Pedido parado. A pessoa que faria está ocupada ou de férias.</div>';
+  else extra = '<div class="ok">Pedido em andamento.</div>';
+  if (p.prazo < HOJE) extra += '<div class="aviso">O prazo já passou (' + dataBr(p.prazo) + ').</div>';
+  document.getElementById("miolo-detalhe").innerHTML = extra
+    + linha("Setor", p.setor)
+    + linha("Motivo", p.motivo)
+    + linha("Prazo", dataBr(p.prazo))
+    + linha("Anexo", p.anexo)
+    + linha("Status", p.status)
+    + linha("Quem abriu", p.quemAbriu)
+    + linha("Quem recebeu", p.quemRecebeu)
+    + linha("Quem está fazendo", fazerDe(p))
+    + linha("Até quando sai", dataBr(p.prazo));
+  mostrar("detalhe");
+}
+
+function linha(nome, valor) {
+  return '<div class="ficha"><b>' + nome + '</b> ' + valor + '</div>';
+}
+
+function verFila() {
+  var corpo = document.getElementById("corpo-fila");
+  corpo.innerHTML = "";
+  pedidos.filter(function (p) { return p.area === "Operações"; }).forEach(function (p) {
+    var tr = document.createElement("tr");
+    tr.className = "clica";
+    tr.innerHTML = "<td>" + p.quemAbriu + "</td><td>" + p.motivo + "</td><td>" + dataBr(p.prazo) + "</td><td>" + fazerDe(p) + "</td><td>" + situacao(p) + "</td>";
+    tr.onclick = function () { verPedido(p.id, true); };
+    corpo.appendChild(tr);
+  });
+  mostrar("fila");
+}
+</script>
+</body>
+</html>
